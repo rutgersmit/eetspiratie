@@ -2,7 +2,7 @@ services:
   eetspiratie:
     build: .
     ports:
-      - "3000:3000"
+      - "${HOST_PORT:-3000}:3000"
     environment:
       - NODE_ENV=production
       # Set these in a .env file next to this file (never commit it), see .env.example

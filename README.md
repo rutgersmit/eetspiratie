@@ -33,6 +33,7 @@ Alle instellingen gaan via environment variables. Kopieer `.env.example` naar `.
 | `AUTH_PASSWORD` | ja | Wachtwoord. Kies een lang, uniek wachtwoord |
 | `AUTH_SECRET` | ja | Willekeurige geheime sleutel (min. 32 tekens) waarmee de sessiecookie ondertekend wordt |
 | `COOKIE_SECURE` | nee | `true`/`false`. Standaard is de cookie `Secure` als het verzoek via HTTPS binnenkomt (`X-Forwarded-Proto: https`) |
+| `HOST_PORT` | nee | Poort op de host voor `docker compose`. Standaard `3000` |
 | `DATA_DIR` | nee | Map voor database en afbeeldingen. Standaard `./data`, in Docker `/app/data` |
 
 Een secret genereren:
