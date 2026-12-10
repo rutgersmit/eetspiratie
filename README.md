@@ -75,7 +75,7 @@ De app draait dan op [http://localhost:3000](http://localhost:3000). De database
 ./deploy.sh
 ```
 
-Zet de `.env` eenmalig zelf op de server in `/data/docker/eetspiratie/.env`.
+Zet de `.env` eenmalig zelf op de server in `/data/docker/eetspiratie-sqlite/.env`.
 
 ### Achter een reverse proxy (HTTPS)
 

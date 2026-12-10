@@ -2,7 +2,7 @@
 set -e
 
 SERVER="rutger@192.168.100.10"
-REMOTE_PATH="/data/docker/eetspiratie"
+REMOTE_PATH="/data/docker/eetspiratie-sqlite"
 
 echo "📦 Syncing files..."
 # /data holds the database and images on the server: never sync or delete it
