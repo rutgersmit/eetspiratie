@@ -9,6 +9,11 @@
 //   SUPABASE_PASSWORD=... \
 //   node scripts/import-supabase.mjs
 //
+// Alternative when logging in with email/password doesn't work: use the
+// project's service_role key instead (Project Settings -> API Keys). It bypasses
+// row level security, so keep it out of shell history and files.
+//   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/import-supabase.mjs
+//
 // Safe to run more than once: recipes that already exist (same id) are skipped.
 
 import { DatabaseSync } from "node:sqlite";
@@ -16,9 +21,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_EMAIL, SUPABASE_PASSWORD } = process.env;
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_EMAIL || !SUPABASE_PASSWORD) {
-  console.error("Set SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_EMAIL and SUPABASE_PASSWORD.");
+const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_EMAIL, SUPABASE_PASSWORD, SUPABASE_SERVICE_ROLE_KEY } =
+  process.env;
+const useServiceKey = Boolean(SUPABASE_SERVICE_ROLE_KEY);
+const apiKey = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
+if (!SUPABASE_URL || (!useServiceKey && (!SUPABASE_ANON_KEY || !SUPABASE_EMAIL || !SUPABASE_PASSWORD))) {
+  console.error(
+    "Set SUPABASE_URL plus either SUPABASE_SERVICE_ROLE_KEY, or SUPABASE_ANON_KEY, SUPABASE_EMAIL and SUPABASE_PASSWORD.",
+  );
   process.exit(1);
 }
 
@@ -47,10 +57,17 @@ CREATE INDEX IF NOT EXISTS idx_recipes_created_at ON recipes(created_at);
 
 const base = SUPABASE_URL.replace(/\/+$/, "");
 
+// Headers for REST/storage calls. Legacy keys are JWTs and go in Authorization too;
+// new-style secret keys (sb_secret_...) only go in the apikey header.
+function authHeaders(token) {
+  if (!token) return { apikey: apiKey };
+  return { apikey: apiKey, Authorization: `Bearer ${token}` };
+}
+
 async function signIn() {
   const res = await fetch(`${base}/auth/v1/token?grant_type=password`, {
     method: "POST",
-    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    headers: { apikey: apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({ email: SUPABASE_EMAIL, password: SUPABASE_PASSWORD }),
   });
   if (!res.ok) throw new Error(`Login failed (${res.status}): ${await res.text()}`);
@@ -62,7 +79,7 @@ async function fetchRecipes(token) {
   for (let offset = 0; ; offset += 500) {
     const res = await fetch(
       `${base}/rest/v1/recipes?select=*&order=created_at.asc&limit=500&offset=${offset}`,
-      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } },
+      { headers: authHeaders(token) },
     );
     if (!res.ok) throw new Error(`Fetching recipes failed (${res.status}): ${await res.text()}`);
     const page = await res.json();
@@ -82,7 +99,7 @@ function detectImageType(buf) {
 async function downloadImage(token, imagePath) {
   const encoded = imagePath.split("/").map(encodeURIComponent).join("/");
   const res = await fetch(`${base}/storage/v1/object/authenticated/recipe-images/${encoded}`, {
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+    headers: authHeaders(token),
   });
   if (!res.ok) {
     console.warn(`  ! image ${imagePath} not downloaded (${res.status})`);
@@ -120,7 +137,11 @@ const insert = db.prepare(`
   VALUES (:id, :title, :slug, :description, :ingredients, :image_path, :source_url, :is_public, :created_at, :updated_at)
 `);
 
-const token = await signIn();
+const token = useServiceKey
+  ? SUPABASE_SERVICE_ROLE_KEY.startsWith("eyJ")
+    ? SUPABASE_SERVICE_ROLE_KEY
+    : null
+  : await signIn();
 const recipes = await fetchRecipes(token);
 console.log(`Found ${recipes.length} recipes in Supabase`);
 

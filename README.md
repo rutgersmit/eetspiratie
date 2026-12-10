@@ -132,6 +132,18 @@ docker compose exec -u nextjs \
 
 De URL en anon key vind je in het Supabase dashboard onder **Project Settings → API**. Het e-mailadres en wachtwoord zijn die van je oude Eetspiratie-login. Gebruik `-u nextjs`, zodat de nieuwe bestanden van het app-account zijn.
 
+Krijg je `Invalid login credentials`, gebruik dan de **service_role key** in plaats van e-mail en wachtwoord. Die vind je onder **Project Settings → API Keys**, bij "Legacy API keys" (`eyJ...`) of als secret key (`sb_secret_...`). Laat dan `SUPABASE_ANON_KEY`, `SUPABASE_EMAIL` en `SUPABASE_PASSWORD` weg:
+
+```bash
+read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
+docker compose exec -u nextjs \
+  -e SUPABASE_URL=https://xxxxx.supabase.co \
+  -e SUPABASE_SERVICE_ROLE_KEY \
+  eetspiratie node scripts/import-supabase.mjs
+```
+
+Deze key omzeilt alle beveiliging van het Supabase-project. Met `read -rs` komt hij niet in je shell-history te staan. Zet hem nergens in een bestand.
+
 Publieke deellinks (`/r/<slug>`) blijven werken, want de slugs worden overgenomen.
 
 ---
