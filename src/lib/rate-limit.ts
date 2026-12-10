@@ -17,7 +17,10 @@ export function isLoginBlocked(clientKey: string): boolean {
   const now = Date.now();
   globalFailures = recent(globalFailures, now);
   const client = recent(failures.get(clientKey) ?? [], now);
-  failures.set(clientKey, client);
+  // Only keep clients that still have recent failures, so requests with
+  // ever-changing keys can't grow the map
+  if (client.length > 0) failures.set(clientKey, client);
+  else failures.delete(clientKey);
   return client.length >= MAX_PER_CLIENT || globalFailures.length >= MAX_GLOBAL;
 }
 

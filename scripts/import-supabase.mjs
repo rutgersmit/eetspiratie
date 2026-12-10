@@ -96,14 +96,23 @@ function detectImageType(buf) {
   return null;
 }
 
+class DownloadError extends Error {}
+
+// Returns the stored file name, or null when the file is not a supported image.
+// Throws DownloadError when the download itself fails, so the recipe stays
+// retryable on a next run instead of being imported without its photo.
 async function downloadImage(token, imagePath) {
   const encoded = imagePath.split("/").map(encodeURIComponent).join("/");
-  const res = await fetch(`${base}/storage/v1/object/authenticated/recipe-images/${encoded}`, {
-    headers: authHeaders(token),
-  });
+  let res;
+  try {
+    res = await fetch(`${base}/storage/v1/object/authenticated/recipe-images/${encoded}`, {
+      headers: authHeaders(token),
+    });
+  } catch (err) {
+    throw new DownloadError(`image ${imagePath} not downloaded (${err.message})`);
+  }
   if (!res.ok) {
-    console.warn(`  ! image ${imagePath} not downloaded (${res.status})`);
-    return null;
+    throw new DownloadError(`image ${imagePath} not downloaded (${res.status})`);
   }
   const buf = Buffer.from(await res.arrayBuffer());
   const ext = detectImageType(buf);
@@ -130,7 +139,8 @@ function slugify(title) {
   );
 }
 
-const exists = db.prepare("SELECT 1 FROM recipes WHERE id = ?");
+const existing = db.prepare("SELECT image_path FROM recipes WHERE id = ?");
+const setImage = db.prepare("UPDATE recipes SET image_path = ? WHERE id = ?");
 const slugTaken = db.prepare("SELECT 1 FROM recipes WHERE slug = ?");
 const insert = db.prepare(`
   INSERT INTO recipes (id, title, slug, description, ingredients, image_path, source_url, is_public, created_at, updated_at)
@@ -146,16 +156,47 @@ const recipes = await fetchRecipes(token);
 console.log(`Found ${recipes.length} recipes in Supabase`);
 
 let imported = 0;
+let skipped = 0;
+let failed = 0;
 for (const r of recipes) {
-  if (exists.get(r.id)) {
-    console.log(`- skip (already imported): ${r.title}`);
+  const row = existing.get(r.id);
+  if (row) {
+    // Already imported. Retry the photo if Supabase has one and we don't
+    // (e.g. imported by an older version of this script whose download failed).
+    if (r.image_path && !row.image_path) {
+      try {
+        const image = await downloadImage(token, r.image_path);
+        if (image) {
+          setImage.run(image, r.id);
+          console.log(`+ photo added: ${r.title}`);
+        }
+      } catch (err) {
+        if (!(err instanceof DownloadError)) throw err;
+        failed++;
+        console.warn(`  ! ${r.title}: ${err.message}, run again to retry`);
+      }
+    } else {
+      console.log(`- skip (already imported): ${r.title}`);
+    }
+    skipped++;
     continue;
+  }
+
+  let image = null;
+  if (r.image_path) {
+    try {
+      image = await downloadImage(token, r.image_path);
+    } catch (err) {
+      if (!(err instanceof DownloadError)) throw err;
+      failed++;
+      console.warn(`  ! ${r.title} not imported: ${err.message}, run again to retry`);
+      continue;
+    }
   }
 
   let slug = r.slug || slugify(r.title);
   for (let i = 1; slugTaken.get(slug); i++) slug = `${r.slug || slugify(r.title)}-${i}`;
 
-  const image = r.image_path ? await downloadImage(token, r.image_path) : null;
   const now = new Date().toISOString();
 
   insert.run({
@@ -174,4 +215,8 @@ for (const r of recipes) {
   console.log(`+ ${r.title}${image ? " (with image)" : ""}`);
 }
 
-console.log(`Done: ${imported} imported, ${recipes.length - imported} skipped.`);
+console.log(`Done: ${imported} imported, ${skipped} already present, ${failed} failed.`);
+if (failed > 0) {
+  console.log("Some downloads failed; run the script again to retry them.");
+  process.exitCode = 1;
+}

@@ -40,6 +40,8 @@ export async function saveImage(file: File): Promise<string> {
   if (!ext) throw new Error("Alleen JPG, PNG, GIF en WebP zijn toegestaan");
 
   const name = `${randomUUID()}.${ext}`;
+  // getDb() also creates this folder, but an upload can come before the first query
+  await fs.mkdir(getImageDir(), { recursive: true });
   await fs.writeFile(path.join(getImageDir(), name), buf, { flag: "wx" });
   return name;
 }

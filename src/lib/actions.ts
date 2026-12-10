@@ -73,22 +73,50 @@ export async function logout() {
   redirect("/login");
 }
 
-function text(formData: FormData, key: string, maxLength: number): string {
+const MAX_LENGTHS = {
+  id: 100,
+  title: 500,
+  description: 100_000,
+  ingredients: 100_000,
+  source_url: 2000,
+} as const;
+
+const FIELD_LABELS: Record<keyof typeof MAX_LENGTHS, string> = {
+  id: "Id",
+  title: "Titel",
+  description: "Omschrijving",
+  ingredients: "Ingrediënten",
+  source_url: "Bron",
+};
+
+function text(formData: FormData, key: keyof typeof MAX_LENGTHS): string {
   const value = formData.get(key);
-  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** Returns an error for the first field over its limit; content is never silently shortened. */
+function tooLong(fields: Record<keyof typeof MAX_LENGTHS, string>): string | null {
+  for (const key of Object.keys(MAX_LENGTHS) as (keyof typeof MAX_LENGTHS)[]) {
+    if (fields[key].length > MAX_LENGTHS[key]) {
+      return `${FIELD_LABELS[key]} is te lang (maximaal ${MAX_LENGTHS[key].toLocaleString("nl-NL")} tekens)`;
+    }
+  }
+  return null;
 }
 
 export async function saveRecipe(formData: FormData): Promise<ActionResult> {
   await requireAuth();
 
-  const id = text(formData, "id", 100);
-  const title = text(formData, "title", 200);
-  const description = text(formData, "description", 50_000);
-  const ingredients = text(formData, "ingredients", 50_000);
-  const sourceUrl = text(formData, "source_url", 2000);
+  const id = text(formData, "id");
+  const title = text(formData, "title");
+  const description = text(formData, "description");
+  const ingredients = text(formData, "ingredients");
+  const sourceUrl = text(formData, "source_url");
   const removeImage = formData.get("remove_image") === "true";
   const image = formData.get("image");
 
+  const lengthError = tooLong({ id, title, description, ingredients, source_url: sourceUrl });
+  if (lengthError) return { error: lengthError };
   if (!title) return { error: "Titel is verplicht" };
   if (!ingredients) return { error: "Ingrediënten zijn verplicht" };
 
