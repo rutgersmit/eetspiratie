@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eetspiratie-v1'
+const CACHE_NAME = 'eetspiratie-v2'
 
 const STATIC_ASSETS = [
   '/',
@@ -36,11 +36,11 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET requests
   if (event.request.method !== 'GET') return
 
-  // Skip API requests and Supabase requests
+  // Skip API requests and optimized images
   const url = new URL(event.request.url)
   if (
     url.pathname.startsWith('/api') ||
-    url.hostname.includes('supabase')
+    url.pathname.startsWith('/_next/image')
   ) {
     return
   }
