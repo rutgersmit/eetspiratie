@@ -36,5 +36,10 @@ EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
+# Commit this image was built from, shown in the footer. Kept last so a new
+# commit doesn't invalidate the cached layers above.
+ARG APP_COMMIT=""
+ENV APP_COMMIT=$APP_COMMIT
+
 # Starts as root only to fix ownership of the data folder, then drops to nextjs
 CMD ["node", "scripts/start.cjs"]
