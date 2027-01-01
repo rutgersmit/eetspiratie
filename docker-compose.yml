@@ -10,6 +10,7 @@ services:
       - AUTH_PASSWORD=${AUTH_PASSWORD:?AUTH_PASSWORD is not set}
       - AUTH_SECRET=${AUTH_SECRET:?AUTH_SECRET is not set}
       - COOKIE_SECURE=${COOKIE_SECURE:-}
+      - LOGIN_LOCKOUT=${LOGIN_LOCKOUT:-false}
     volumes:
       # SQLite database + uploaded images (back this folder up)
       - ./data:/app/data
