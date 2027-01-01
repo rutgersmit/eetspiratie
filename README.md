@@ -70,7 +70,7 @@ De app draait dan op [http://localhost:3000](http://localhost:3000). De database
 
 ### Deploy naar de server
 
-Bij elke push naar `main` (dus ook na het mergen van een pull request) bouwt GitHub Actions (`.github/workflows/docker.yml`) een image en zet die op `ghcr.io/rutgersmit/eetspiratie`. De nieuwste versie heeft de tag `latest`; elke build krijgt ook een tag `sha-<commit>`.
+Bij elke push naar `main` (dus ook na het mergen van een pull request) bouwt GitHub Actions (`.github/workflows/docker.yml`) een image en zet die op `ghcr.io/rutgersmit/eetspiratie`. De nieuwste versie heeft de tag `latest`; elke build krijgt ook een tag `sha-<commit>`. Onderaan de app staat welke versie en commit er draait, bijvoorbeeld `v1.0.0 (64f6668)`. Het versienummer komt uit `package.json`.
 
 Eenmalig opzetten in Portainer: maak een stack met de inhoud van `docker-compose.portainer.yml` en vul `AUTH_USERNAME`, `AUTH_PASSWORD` en `AUTH_SECRET` in bij de environment variables. Is het package op GHCR privé, voeg dan eerst `ghcr.io` als registry toe in Portainer.
 
