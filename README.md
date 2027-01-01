@@ -70,13 +70,21 @@ De app draait dan op [http://localhost:3000](http://localhost:3000). De database
 
 ### Deploy naar de server
 
-`deploy.sh` kopieert de code met rsync naar de server en bouwt daar de container opnieuw. De map `data/` en `.env` op de server worden nooit overschreven of verwijderd.
+Bij elke push naar `main` (dus ook na het mergen van een pull request) bouwt GitHub Actions (`.github/workflows/docker.yml`) een image en zet die op `ghcr.io/rutgersmit/eetspiratie`. De nieuwste versie heeft de tag `latest`; elke build krijgt ook een tag `sha-<commit>`.
+
+Eenmalig opzetten in Portainer: maak een stack met de inhoud van `docker-compose.portainer.yml` en vul `AUTH_USERNAME`, `AUTH_PASSWORD` en `AUTH_SECRET` in bij de environment variables. Is het package op GHCR privé, voeg dan eerst `ghcr.io` als registry toe in Portainer.
+
+Updaten: open de stack, kies **Update the stack** en zet **Re-pull image** aan. Terug naar een oudere versie: vervang `latest` in de stack door de `sha-`tag van die versie.
+
+#### Overstappen van `deploy.sh`
+
+De stack gebruikt dezelfde data-map als `deploy.sh`. Twee containers mogen niet tegelijk op dezelfde database draaien, dus stop de oude container voordat je de stack start:
 
 ```bash
-./deploy.sh
+cd /data/docker/eetspiratie-sqlite && docker compose down
 ```
 
-Zet de `.env` eenmalig zelf op de server in `/data/docker/eetspiratie-sqlite/.env`.
+Neem de waarden uit de `.env` in die map over in Portainer, ook `HOST_PORT` als die is ingesteld. Met hetzelfde `AUTH_SECRET` blijf je ingelogd. Gebruik `deploy.sh` daarna niet meer: dat start de oude container opnieuw.
 
 ### Achter een reverse proxy (HTTPS)
 
@@ -188,6 +196,7 @@ eetspiratie/
 │   └── proxy.ts            # Auth-check op elke request
 ├── Dockerfile
 ├── docker-compose.yml
+├── docker-compose.portainer.yml # Stack met het image van GHCR
 └── deploy.sh
 ```
 
