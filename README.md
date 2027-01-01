@@ -33,6 +33,7 @@ Alle instellingen gaan via environment variables. Kopieer `.env.example` naar `.
 | `AUTH_PASSWORD` | ja | Wachtwoord. Kies een lang, uniek wachtwoord |
 | `AUTH_SECRET` | ja | Willekeurige geheime sleutel (min. 32 tekens) waarmee de sessiecookie ondertekend wordt |
 | `COOKIE_SECURE` | nee | `true`/`false`. Standaard is de cookie `Secure` als het verzoek via HTTPS binnenkomt (`X-Forwarded-Proto: https`) |
+| `LOGIN_LOCKOUT` | nee | `true` blokkeert inloggen tijdelijk na te veel mislukte pogingen (zie [Beveiliging](#beveiliging)). Standaard `false` |
 | `HOST_PORT` | nee | Poort op de host voor `docker compose`. Standaard `3000` |
 | `DATA_DIR` | nee | Map voor database en afbeeldingen. Standaard `./data`, in Docker `/app/data` |
 
@@ -150,7 +151,7 @@ Publieke deellinks (`/r/<slug>`) blijven werken, want de slugs worden overgenome
 
 ## Beveiliging
 
-- **Login**: gebruikersnaam en wachtwoord worden in constante tijd vergeleken. Na 5 mislukte pogingen per client (en 30 in totaal) binnen 15 minuten wordt inloggen tijdelijk geblokkeerd.
+- **Login**: gebruikersnaam en wachtwoord worden in constante tijd vergeleken. Met `LOGIN_LOCKOUT=true` wordt inloggen tijdelijk geblokkeerd na 5 mislukte pogingen per client (of 30 in totaal) binnen 15 minuten. Standaard staat dit uit; zet het aan als de app vanaf het internet bereikbaar is.
 - **Sessie**: een `HttpOnly`, `SameSite=Lax` cookie, 30 dagen geldig, ondertekend met HMAC-SHA256 (`AUTH_SECRET`). Elke pagina en server action controleert de sessie.
 - **Uploads**: het bestandstype wordt bepaald aan de hand van de inhoud (magic bytes), niet aan de hand van de bestandsnaam. Alleen JPG, PNG, GIF en WebP tot 10MB. Bestanden krijgen een willekeurige UUID als naam.
 - **Afbeeldingen** worden geserveerd via `/api/images/<uuid>.<ext>` zonder sessiecontrole, omdat de Next.js image-optimizer geen cookies meestuurt. De namen zijn willekeurige UUID's, dus wie de link niet heeft kent de URL niet. Dat is vergelijkbaar met de signed URLs die Supabase gebruikte, behalve dat de link niet verloopt.
@@ -180,7 +181,7 @@ eetspiratie/
 │   │   ├── auth.ts         # Sessiecontrole voor pagina's
 │   │   ├── db.ts           # SQLite verbinding + schema
 │   │   ├── images.ts       # Afbeeldingen opslaan/lezen
-│   │   ├── rate-limit.ts   # Limiet op mislukte logins
+│   │   ├── rate-limit.ts   # Optionele limiet op mislukte logins
 │   │   ├── recipes.ts      # Database queries
 │   │   └── session.ts      # Ondertekende sessietokens
 │   ├── types/
