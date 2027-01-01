@@ -49,7 +49,7 @@ Ontbreekt een van de verplichte variabelen, of is `AUTH_SECRET` korter dan 32 te
 
 ### Wachtwoord vergeten / wijzigen
 
-Er is geen resetfunctie. Pas `AUTH_PASSWORD` aan in de `.env` op de server en herstart de container:
+Er is geen resetfunctie. Draait de app als Portainer-stack, pas `AUTH_PASSWORD` dan aan bij de environment variables van de stack en kies **Update the stack**. Draai je met `docker compose` en een `.env`, pas het daar aan en herstart de container:
 
 ```bash
 docker compose up -d
@@ -122,13 +122,19 @@ De simpelste backup: stop de container even en kopieer de hele map.
 docker compose stop && tar czf eetspiratie-backup.tgz data && docker compose start
 ```
 
+Met de Portainer-stack, op de server:
+
+```bash
+cd /data/docker/eetspiratie-sqlite && docker stop eetspiratie && tar czf eetspiratie-backup.tgz data && docker start eetspiratie
+```
+
 ---
 
 ## Migratie vanuit Supabase
 
 Eerdere versies gebruikten Supabase. Met `scripts/import-supabase.mjs` haal je alle recepten en foto's daaruit op en zet je ze in de lokale database. Het script gebruikt alleen `fetch`, er is geen Supabase-library nodig. Recepten die al geïmporteerd zijn (zelfde id) worden overgeslagen, dus je kunt het veilig opnieuw draaien.
 
-Zorg dat het Supabase-project actief is (op de gratis tier eventueel eerst "Restore project" in het dashboard). Draai daarna, met de container aan:
+Zorg dat het Supabase-project actief is (op de gratis tier eventueel eerst "Restore project" in het dashboard). Draai daarna, met de container aan (bij de Portainer-stack: `docker exec` in plaats van `docker compose exec`):
 
 ```bash
 docker compose exec -u nextjs \
@@ -171,6 +177,7 @@ Publieke deellinks (`/r/<slug>`) blijven werken, want de slugs worden overgenome
 
 ```
 eetspiratie/
+├── .github/workflows/      # Docker-image bouwen en naar GHCR pushen
 ├── public/                 # PWA iconen, manifest, service worker
 ├── scripts/
 │   ├── import-supabase.mjs # Eenmalige migratie vanuit Supabase
@@ -197,7 +204,7 @@ eetspiratie/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── docker-compose.portainer.yml # Stack met het image van GHCR
-└── deploy.sh
+└── deploy.sh               # Oude handmatige deploy
 ```
 
 ---
